@@ -88,6 +88,7 @@ export function readSettings(env = process.env) {
       sonarProject: env.SONARQUBE_PROJECT_KEY,
       targetPath: env.TARGET_REPO_PATH ? resolve(env.TARGET_REPO_PATH) : undefined,
       tirionBin: env.TIRION_BIN || undefined,
+      discordWebhookUrl: env.DISCORD_WEBHOOK_URL || undefined,
     },
   };
 }

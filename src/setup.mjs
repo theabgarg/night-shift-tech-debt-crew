@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { findGit, findNpm, findTirion } from "./binaries.mjs";
 import { LIMITS, readSettings } from "./config.mjs";
+import { createDiscord } from "./discord.mjs";
 import { createGitHub } from "./github.mjs";
 import { createWorkerRunner } from "./run-worker.mjs";
 import { createSonar } from "./sonar.mjs";
@@ -30,8 +31,19 @@ function findPrograms({ tirionBin }) {
   return { ...found, programProblems };
 }
 
+/** Null without a webhook URL: the report then stays in the run's folder. */
+function createReportChannel({ discordWebhookUrl }, log) {
+  if (!discordWebhookUrl) return null;
+  return createDiscord({
+    webhookUrl: discordWebhookUrl,
+    onRetry: ({ error, waitMs }) =>
+      log.event("discord", "api_retry", `${error.message}. Trying again in ${Math.round(waitMs / 1000)}s.`),
+  });
+}
+
 export function createClients(config, log) {
   return {
+    discord: createReportChannel(config, log),
     sonar: createSonar({ token: config.sonarToken, project: config.sonarProject, log }),
     github: createGitHub({ token: config.githubToken, owner: config.owner, repo: config.repo, log }),
   };

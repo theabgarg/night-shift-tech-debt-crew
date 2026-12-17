@@ -150,6 +150,16 @@ async function checkTests({ runWorker, npmBin, repo, limits }) {
   return { detail: "npm test passes in the target repo" };
 }
 
+/** Only ever a warning: a message that can't be sent must not stop a night's work. */
+async function checkDiscord({ discord }) {
+  try {
+    await discord.check();
+  } catch (error) {
+    return { detail: `The morning report can't be sent: ${error.message}`, warning: true };
+  }
+  return { detail: "The morning report will be sent to your channel" };
+}
+
 const GITHUB_REPO = ["owner", "repo"];
 
 /** `needs` names settings or programs. `after` names checks that must not have failed. */
@@ -162,6 +172,7 @@ const CHECKS = [
   { name: "Target repo", run: checkRepo, needs: ["gitBin", "targetPath", ...GITHUB_REPO] },
   { name: "Push access", run: checkPush, after: "Target repo", when: ({ dryRun }) => !dryRun },
   { name: "Tests", run: checkTests, needs: ["npmBin"], after: "Target repo", when: ({ dryRun, resume }) => !dryRun && !resume },
+  { name: "Discord", run: checkDiscord, when: ({ config, dryRun }) => Boolean(config.discordWebhookUrl) && !dryRun },
 ];
 
 async function runCheck({ name, run, needs = [] }, context) {

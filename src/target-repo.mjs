@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 import { BRANCH_PREFIX, SetupError } from "./config.mjs";
 
 const run = promisify(execFile);
-const SECRET_NAME = /TOKEN|SECRET|PASSWORD|API_?KEY|PRIVATE_?KEY/i;
+const SECRET_NAME = /TOKEN|SECRET|PASSWORD|WEBHOOK|API_?KEY|PRIVATE_?KEY/i;
 
 /** The environment without secrets, set up so git fails instead of asking a question. */
 export function gitEnvironment(env = process.env) {
