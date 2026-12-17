@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { parseCommandLine, readEnvironment } from "../src/config.mjs";
+import { parseCommandLine, readSettings } from "../src/config.mjs";
 import { renderReport, renderStatus } from "../src/report.mjs";
 import { createLog, readEvents } from "../src/run-log.mjs";
-import { activeRun, createRun, findUnfinishedRun, lockRuns } from "../src/run-store.mjs";
+import { activeRun, createRun, findUnfinishedRun, lockRuns, refuseToAbandon } from "../src/run-store.mjs";
 import { createTargetRepo, gitEnvironment } from "../src/target-repo.mjs";
 import { createTirion, parseResetWait, readRun } from "../src/tirion.mjs";
 import { decide, readOrder } from "../src/workflow.mjs";
@@ -14,12 +14,11 @@ import { LIMITS, git, gitBin, makeIssue, makeTarget, tempFolder } from "./helper
 test("a run is dry unless it is asked to be live", () => {
   assert.equal(parseCommandLine([]).dryRun, true);
   assert.equal(parseCommandLine(["--dry-run"]).dryRun, true);
-  assert.deepEqual(parseCommandLine(["--live", "--max-issues", "2"]), { resume: false, dryRun: false, maxIssues: 2 });
+  assert.deepEqual(parseCommandLine(["--live", "--max-issues", "2"]), { resume: false, startNew: false, dryRun: false, maxIssues: 2 });
   assert.equal(parseCommandLine(["--resume"]).dryRun, false);
-  for (const bad of [["--live", "--dry-run"], ["--max-issues", "0"], ["--max-issues", "two"], ["--wat"]]) {
+  for (const bad of [["--live", "--dry-run"], ["--max-issues", "0"], ["--max-issues", "two"], ["--wat"], ["--new"], ["--resume", "--new"]]) {
     assert.throws(() => parseCommandLine(bad));
   }
-  assert.throws(() => readEnvironment({}), /GITHUB_TOKEN/);
 });
 
 test("only passing tests and a passing gate for this commit make a fix ready", () => {
@@ -180,4 +179,26 @@ test("a killed run shows as stopped, not running", () => {
   assert.match(renderStatus("r", events, false), /STOPPED[\s\S]*1 ready/);
   assert.match(renderStatus("r", events, true), /RUNNING/);
   assert.match(renderReport("r", events, false), /stopped early[\s\S]*under 6 hours/);
+});
+
+test("missing settings are listed, and TIRION_BIN isn't required", () => {
+  const { missing } = readSettings({ GITHUB_OWNER: "me", GITHUB_REPO: "app", SONARQUBE_PROJECT_KEY: "me_app" });
+  assert.deepEqual(missing.toSorted(), ["GITHUB_TOKEN", "SONARQUBE_TOKEN", "TARGET_REPO_PATH"]);
+});
+
+test("asking whether git can push changes nothing on the server", async () => {
+  const folder = tempFolder();
+  const target = makeTarget(folder);
+  const repo = createTargetRepo({ path: target, gitBin });
+  await repo.checkPush();
+  assert.equal(git(join(folder, "origin"), "branch", "--list", "night-shift/*"), "");
+  assert.equal(await repo.hasIdentity(), true);
+  git(target, "remote", "set-url", "origin", join(folder, "nowhere"));
+  await assert.rejects(repo.checkPush());
+});
+
+test("a new run doesn't silently give up a stopped one", () => {
+  const run = createRun(tempFolder(), "2026-12-18T00-00-00", { dryRun: false });
+  run.saveState({ ...run.loadState(), current: { issue: makeIssue("A") } });
+  assert.throws(() => refuseToAbandon(run), /working on javascript:S1 in app\.js.*\n.*npm run resume\n.*--new/);
 });

@@ -9,33 +9,32 @@
  *   npm run resume                       carry on after a stop or a crash
  */
 
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import dotenv from "dotenv";
-import { findGit, findNpm, findTirion } from "./binaries.mjs";
-import { LIMITS, SetupError, parseCommandLine, readEnvironment } from "./config.mjs";
+import { LIMITS, SetupError, parseCommandLine } from "./config.mjs";
 import { createCrew } from "./crew.mjs";
-import { createGitHub } from "./github.mjs";
 import { RUNS_FOLDER } from "./latest-run.mjs";
 import { preflight } from "./preflight.mjs";
 import { createLog } from "./run-log.mjs";
-import { createRun, findUnfinishedRun, lockRuns, newRunId } from "./run-store.mjs";
+import { createRun, findUnfinishedRun, lockRuns, newRunId, refuseToAbandon } from "./run-store.mjs";
 import { createWorkerRunner, waitForOldWorker } from "./run-worker.mjs";
-import { createSonar } from "./sonar.mjs";
-import { createTargetRepo } from "./target-repo.mjs";
+import { createClients, createSetup } from "./setup.mjs";
 import { createTirion } from "./tirion.mjs";
 
 const DRY_RUN_ISSUES = 1;
 const SIGNALS = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 };
 
-/** Before the run has a log, problems go to the terminal only. */
-const terminalLog = { event: (who, _event, message) => console.log(`${who}: ${message}`) };
-
 function findRunToResume() {
   const run = findUnfinishedRun(RUNS_FOLDER);
   if (!run) throw new SetupError("There is no unfinished run to resume. Start one with: npm run start:live");
   return run;
+}
+
+/** Clears the way for a new run: the old worker and its half-finished edit go. Needs --new. */
+async function abandon(run, { startNew }, repo) {
+  if (!startNew) refuseToAbandon(run);
+  await waitForOldWorker(run.workerPidFile);
+  // A clone that can't be cleaned up is reported by the checks that follow.
+  await repo.discardCrewEdit().catch(() => {});
 }
 
 function openRun(id, unfinished, { dryRun, maxIssues }) {
@@ -66,25 +65,10 @@ function stopOnSignal(log, unlock) {
   }
 }
 
-async function startCrew({ options, config, unfinished, runId, unlock }) {
-  const binaries = { gitBin: findGit(), npmBin: findNpm(), tirionBin: findTirion(config.tirionBin) };
-  const agentFolder = mkdtempSync(join(tmpdir(), "night-shift-"));
-  const repo = createTargetRepo({ path: config.targetPath, gitBin: binaries.gitBin });
-  const clients = (log) => ({
-    sonar: createSonar({ token: config.sonarToken, project: config.sonarProject, log }),
-    github: createGitHub({ token: config.githubToken, owner: config.owner, repo: config.repo, log }),
-  });
-
+async function startCrew({ options, setup, unfinished, runId, unlock }) {
+  const { config, agentFolder, repo, npmBin, tirionBin } = setup;
   if (unfinished) await waitForOldWorker(unfinished.workerPidFile);
-  const tirionInfo = await preflight({
-    ...options,
-    ...binaries,
-    ...clients(terminalLog),
-    config,
-    repo,
-    limits: LIMITS,
-    runWorker: createWorkerRunner({ pidFile: join(agentFolder, "check.pid") }),
-  });
+  const tirionInfo = await preflight({ ...setup, ...options });
 
   const run = openRun(runId, unfinished, options);
   const log = createLog(run.folder, { secrets: [config.githubToken, config.sonarToken] });
@@ -93,13 +77,13 @@ async function startCrew({ options, config, unfinished, runId, unlock }) {
 
   const runWorker = createWorkerRunner({ pidFile: run.workerPidFile });
   const tirion = createTirion({
-    bin: binaries.tirionBin,
+    bin: tirionBin,
     runWorker,
     agentFolder,
     limits: LIMITS,
     vortex: tirionInfo.vortex,
   });
-  const crew = createCrew({ ...clients(log), ...binaries, run, log, repo, tirion, runWorker, limits: LIMITS });
+  const crew = createCrew({ ...createClients(config, log), npmBin, run, log, repo, tirion, runWorker, limits: LIMITS });
   try {
     await crew.work();
   } catch (error) {
@@ -111,12 +95,14 @@ async function startCrew({ options, config, unfinished, runId, unlock }) {
 async function main() {
   dotenv.config({ quiet: true });
   const options = parseCommandLine(process.argv.slice(2));
-  const config = readEnvironment();
   const unfinished = options.resume ? findRunToResume() : null;
   const runId = unfinished?.id ?? newRunId(options);
   const unlock = lockRuns(RUNS_FOLDER, runId);
   try {
-    await startCrew({ options, config, unfinished, runId, unlock });
+    const setup = createSetup();
+    const abandoned = options.resume || options.dryRun ? null : findUnfinishedRun(RUNS_FOLDER);
+    if (abandoned) await abandon(abandoned, options, setup.repo);
+    await startCrew({ options, setup, unfinished, runId, unlock });
   } finally {
     unlock();
   }

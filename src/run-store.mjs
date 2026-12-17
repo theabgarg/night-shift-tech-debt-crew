@@ -77,6 +77,19 @@ export function findUnfinishedRun(runsFolder) {
   return state && !state.finished ? run : null;
 }
 
+/** A new run would leave the stopped one's issue and pull request unfinished, so a person has to choose. */
+export function refuseToAbandon(run) {
+  const { startedAt, current } = run.loadState();
+  const work = current ? `, and was working on ${current.issue.rule} in ${current.issue.file}` : "";
+  throw new SetupError(
+    [
+      `The run started at ${new Date(startedAt).toLocaleString()} isn't finished${work}.`,
+      "  Carry on from its last saved step:  npm run resume",
+      "  Give it up and start a new run:     npm run start:live -- --new",
+    ].join("\n"),
+  );
+}
+
 const lockFile = (runsFolder) => join(runsFolder, ".lock");
 
 /** The id of the run whose process is alive, or null. */

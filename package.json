@@ -7,9 +7,10 @@
     "node": ">=22.18.0"
   },
   "scripts": {
-    "start": "node src/index.mjs --dry-run",
-    "start:live": "node src/index.mjs --live",
-    "resume": "node src/index.mjs --resume",
+    "check": "node --import ./src/requirements.mjs src/check.mjs",
+    "start": "node --import ./src/requirements.mjs src/index.mjs --dry-run",
+    "start:live": "node --import ./src/requirements.mjs src/index.mjs --live",
+    "resume": "node --import ./src/requirements.mjs src/index.mjs --resume",
     "status": "node src/status.mjs",
     "morning-report": "node src/morning-report.mjs",
     "test": "node --test test/*.test.mjs"

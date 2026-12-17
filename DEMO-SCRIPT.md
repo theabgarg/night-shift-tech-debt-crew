@@ -38,13 +38,18 @@ If the six-hour run has a fix that the gate turned down first, show those lines 
 
 ## 4. Pull the plug (1:35–2:15)
 
-**Show:**
-1. The line `Handing the work order to Tirion`.
-2. In a second terminal: `kill -9 $(node -p "JSON.parse(fs.readFileSync('runs/.lock')).pid")`
-3. `npm run status`, which says `STOPPED`.
-4. `npm run resume`. Scout doesn't run again, and the fix starts over.
+Record `npm run start:live -- --max-issues 1`, and stop it while it waits for SonarQube. That wait is long enough to act in, and Scout, Tirion, the tests and the PR are already done, so it's clear that none of them repeat.
 
-> "I kill it in the middle of a fix. Omega saved every finished step, so Scout's work isn't repeated. The half-finished edit is thrown away, and the fix starts again cleanly."
+**Show:**
+1. The lines up to `Draft PR #… opened` and `Waiting for SonarQube to analyze the PR`.
+2. Closing the terminal window.
+3. In a new terminal: `npm run status`, which says `STOPPED`.
+4. `npm run resume`. It says `Carrying on from the last saved step` and goes straight back to `Waiting for SonarQube`.
+5. The gate result, and one PR on GitHub, not two.
+
+If SonarQube answers before you close the window, the issue is finished. Start again with another one.
+
+> "I close the terminal while the crew is waiting for SonarQube. Omega saved every finished step, so when I start it again, Scout, Tirion and the tests don't run twice, and there's still only one pull request."
 
 ## 5. The morning (2:15–2:45)
 

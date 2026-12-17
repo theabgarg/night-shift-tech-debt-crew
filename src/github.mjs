@@ -20,7 +20,11 @@ function isRetryable(error) {
 
 const summary = (pull) => ({ number: pull.number, url: pull.html_url, branch: pull.head.ref, state: pull.state });
 
-export function createGitHub({ token, owner, repo, log, octokit = new Octokit({ auth: token }), wait = sleep }) {
+/** Octokit prints every failed request. The crew reports errors itself, and the permission check expects one. */
+const createOctokit = (token) =>
+  new Octokit({ auth: token, log: { debug() {}, info() {}, warn: console.warn, error() {} } });
+
+export function createGitHub({ token, owner, repo, log, octokit = createOctokit(token), wait = sleep }) {
   const target = { owner, repo };
   const call = (request) =>
     withRetry(request, {

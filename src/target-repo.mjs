@@ -88,6 +88,21 @@ export function createTargetRepo({ path, gitBin, exec = run }) {
       return git("rev-parse", "HEAD");
     },
 
+    /** Whether git has a name and email to commit with. */
+    async hasIdentity() {
+      try {
+        await git("var", "GIT_COMMITTER_IDENT");
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
+    /** Asks the server whether a crew branch could be pushed. Nothing is sent. */
+    async checkPush() {
+      await git("push", "--dry-run", "--no-verify", "--quiet", "origin", `HEAD:refs/heads/${BRANCH_PREFIX}check`);
+    },
+
     async changedFiles(base, commit) {
       const output = await git("diff", "--name-only", "--no-renames", base, commit);
       return output === "" ? [] : output.split("\n");

@@ -56,6 +56,7 @@ export function parseCommandLine(argv) {
       options: {
         live: { type: "boolean", default: false },
         resume: { type: "boolean", default: false },
+        new: { type: "boolean", default: false },
         "dry-run": { type: "boolean", default: false },
         "max-issues": { type: "string" },
       },
@@ -66,27 +67,27 @@ export function parseCommandLine(argv) {
   if (values["dry-run"] && (values.live || values.resume)) {
     throw new SetupError("--dry-run can't be combined with --live or --resume.");
   }
+  if (values.new && (values.resume || !values.live)) throw new SetupError("--new only works with --live.");
   return {
     resume: values.resume,
+    startNew: values.new,
     dryRun: !values.live && !values.resume,
     maxIssues: parseMaxIssues(values["max-issues"]),
   };
 }
 
-export function readEnvironment(env = process.env) {
-  const missing = REQUIRED.filter((name) => !env[name]);
-  if (missing.length > 0) {
-    throw new SetupError(
-      `Missing environment variables: ${missing.join(", ")}. Copy .env.example to .env and fill them in.`,
-    );
-  }
+/** The settings, and the names of the required ones that are missing. */
+export function readSettings(env = process.env) {
   return {
-    githubToken: env.GITHUB_TOKEN,
-    owner: env.GITHUB_OWNER,
-    repo: env.GITHUB_REPO,
-    sonarToken: env.SONARQUBE_TOKEN,
-    sonarProject: env.SONARQUBE_PROJECT_KEY,
-    targetPath: resolve(env.TARGET_REPO_PATH),
-    tirionBin: env.TIRION_BIN || undefined,
+    missing: REQUIRED.filter((name) => !env[name]),
+    config: {
+      githubToken: env.GITHUB_TOKEN,
+      owner: env.GITHUB_OWNER,
+      repo: env.GITHUB_REPO,
+      sonarToken: env.SONARQUBE_TOKEN,
+      sonarProject: env.SONARQUBE_PROJECT_KEY,
+      targetPath: env.TARGET_REPO_PATH ? resolve(env.TARGET_REPO_PATH) : undefined,
+      tirionBin: env.TIRION_BIN || undefined,
+    },
   };
 }

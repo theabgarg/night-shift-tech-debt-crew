@@ -103,3 +103,9 @@ test("an old commit, no gate, no analysis or API errors never pass", async () =>
     assert.ok(gate.problems[0]);
   }
 });
+
+test("an unknown project is an error, not an empty queue", async () => {
+  const { sonar, calls } = setUp(() => json({ errors: [{ msg: "Component key 'p' not found" }] }, 404));
+  await assert.rejects(sonar.checkProject(), (error) => error.status === 404);
+  assert.equal(calls[0].pathname, "/api/components/show");
+});

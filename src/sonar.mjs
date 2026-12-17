@@ -111,6 +111,9 @@ export function createSonar({ token, project, log, fetch = globalThis.fetch, wai
   return {
     openIssues: () => allIssues({}),
 
+    /** Throws when the project doesn't exist. An issue search answers "no issues" for an unknown project. */
+    checkProject: () => get("/components/show", { component: project }),
+
     /** Waits for the gate of exactly this commit. Running out of time is `no_result`, never a pass. */
     async waitForGate({ pullRequest, commit, timeoutMs, pollMs }) {
       const deadline = now() + timeoutMs;
