@@ -7,19 +7,20 @@
     "node": ">=22.18.0"
   },
   "scripts": {
-    "start": "node src/index.mjs",
-    "start:live": "OMEGA_LIVE_MODEL=ollama:qwen2.5-coder:3b node src/index.mjs",
+    "start": "node src/index.mjs --dry-run",
+    "start:live": "node src/index.mjs --live",
     "resume": "node src/index.mjs --resume",
     "status": "node src/status.mjs",
-    "morning-report": "node src/morning-report.mjs"
+    "morning-report": "node src/morning-report.mjs",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
-    "@future-agi/omega": "latest",
-    "@future-agi/omega-core": "latest",
-    "@future-agi/omega-sdk": "latest",
-    "@future-agi/omega-memory": "latest",
-    "@octokit/rest": "^21.0.0",
-    "dotenv": "^16.4.0"
+    "@future-agi/omega": "1.4.2",
+    "@future-agi/omega-core": "1.4.2",
+    "@future-agi/omega-memory": "1.4.2",
+    "@future-agi/omega-sdk": "1.4.2",
+    "@octokit/rest": "21.1.1",
+    "dotenv": "16.6.1"
   },
   "license": "MIT"
 }

@@ -1,127 +1,65 @@
-# 🎬 Demo Video Script — Night Shift Tech Debt Crew
+# Demo video script
 
-**Length:** 3 minutes max (aim for 2:45)
-**Required scenes:** Tirion building with SonarQube checks, agents running, pull-the-plug test
+Three minutes at most. Aim for 2:45. Show only things that really happened: cut waiting time, but say so on screen, and read the numbers from your own report.
 
----
+## Before recording
 
-## Scene 1: Intro (0:00 – 0:20)
+- Finish one live issue with `npm run start:live -- --max-issues 1`.
+- Finish the six-hour run and keep its folder in `runs/`.
+- Check that the quality gate passes on this repo's main branch.
+- Hide `.env`, tokens and notifications. Use a 16–18 pt terminal font.
 
-**Show:** Terminal with the project README or a title card
+## 1. The idea (0:00–0:15)
 
-**Say:**
-> "Night Shift Tech Debt Crew — AI agents that fix your tech debt while you sleep.
-> Four agents work together overnight: Scout finds SonarQube issues, Fixer uses Tirion to write the fix, Checker runs the tests and checks the quality gate, and Publisher opens a PR."
+**Show:** the workflow diagram in the README.
 
----
+> "This crew fixes SonarQube issues while I sleep. Omega runs the agents, Tirion makes every code change, and no fix is marked ready until SonarQube passes it."
 
-## Scene 2: Built with Tirion + SonarQube (0:20 – 0:55)
+## 2. Built with Tirion and SonarQube (0:15–0:50)
 
-**Show:** Tirion terminal session building the project
+**Show:**
+1. Tirion making a small, real change to this project.
+2. The SonarQube check on that change. If Vortex is connected, show its result in Tirion. If not, push the change and show SonarQube's check on the pull request.
+3. The passing quality gate on this repo's main branch.
 
-**Do:**
-1. Open Tirion in the project directory:
-   ```
-   cd ~/projects/night-shift-tech-debt-crew
-   tirion
-   ```
-2. Show Tirion writing or editing agent code (a quick task)
-3. Show the **Vortex** indicator — Tirion checking SonarQube as it works
-4. Show SonarQube Cloud in the browser — the quality gate passing ✅
+> "I built the crew with Tirion, and SonarQube checks each change."
 
-**Say:**
-> "I built this project with Tirion. Here it is writing agent code — and you can see Vortex running SonarQube checks automatically as I code.
-> The quality gate on SonarQube Cloud is passing on main."
+## 3. The crew at work (0:50–1:35)
 
----
+**Show:** `npm run start:live`, with waits cut:
+1. Scout's work order.
+2. The Fixer handing it to Tirion.
+3. The tests passing and the draft PR opening.
+4. `SonarQube quality gate: PASSED`, and the PR marked ready on GitHub.
 
-## Scene 3: The agents running (0:55 – 1:50)
+If the six-hour run has a fix that the gate turned down first, show those lines in its log.
 
-**Show:** Terminal running the overnight crew
+> "Scout writes the work order. Tirion makes the fix. The tests run, a draft PR opens, and the crew waits for SonarQube to check that exact commit. Only then is it ready for review."
 
-**Do:**
-1. Start the crew:
-   ```
-   npm run start:live
-   ```
-2. Show the preflight checks (Vortex connected ✓, tokens ✓)
-3. Show the first iteration running:
-   - Scout finding a SonarQube issue
-   - Fixer calling Tirion to fix it
-   - Checker running tests and checking the quality gate
-   - Publisher committing and opening a PR
-4. Show the checkpoint message: `[checkpoint] saved after superstep X`
-5. Show a second iteration starting automatically
+## 4. Pull the plug (1:35–2:15)
 
-**Say:**
-> "Here's the crew running. Scout pulls the top SonarQube issue — a code smell in the Command class. Fixer calls Tirion to write the fix. Checker runs the tests — they pass — and checks the quality gate. Publisher opens a PR.
-> Notice the checkpoint after each step — that's key for the pull-the-plug test.
-> It's already starting on the next issue."
+**Show:**
+1. The line `Handing the work order to Tirion`.
+2. In a second terminal: `kill -9 $(node -p "JSON.parse(fs.readFileSync('runs/.lock')).pid")`
+3. `npm run status`, which says `STOPPED`.
+4. `npm run resume`. Scout doesn't run again, and the fix starts over.
 
----
+> "I kill it in the middle of a fix. Omega saved every finished step, so Scout's work isn't repeated. The half-finished edit is thrown away, and the fix starts again cleanly."
 
-## Scene 4: Pull-the-plug test (1:50 – 2:30)
+## 5. The morning (2:15–2:45)
 
-**Show:** Terminal — kill and resume
+**Show:**
+1. The first and last lines of the six-hour run's `night-shift.log`.
+2. `npm run morning-report`.
+3. One of the PRs on GitHub.
 
-**Do:**
-1. Wait for a checkpoint message mid-iteration
-2. Kill the process hard:
-   ```
-   kill -9 <pid>
-   ```
-3. Show "Killed" in the terminal
-4. Pause 2 seconds (let the audience see it's dead)
-5. Resume:
-   ```
-   npm run resume
-   ```
-6. Show the resume log: `Resuming from checkpoint at superstep X`
-7. Show it picking up where it left off — the completed steps are NOT rerun
+> "Here's last night's run. It ran for [hours] without me, and [number] fixes are ready. It also tells me what it couldn't fix. The last step, merging, is mine."
 
-**Say:**
-> "Now the pull-the-plug test. The crew is mid-fix — I kill it with signal 9. It's dead.
-> I restart with 'npm run resume'. It loads the checkpoint and picks up from where it stopped. The scout and fixer steps that already finished are not rerun. It goes straight to the checker."
+## What each scene proves
 
----
-
-## Scene 5: Morning Report + Results (2:30 – 2:55)
-
-**Show:** Terminal and browser
-
-**Do:**
-1. Run the morning report:
-   ```
-   npm run morning-report
-   ```
-2. Show the markdown output: issues fixed, issues skipped, errors, duration
-3. Switch to browser — show GitHub PRs opened by the crew
-4. Show SonarQube Cloud — quality gate still passing
-
-**Say:**
-> "In the morning, I run the report. The crew fixed 12 issues overnight, opened PRs for each one, and the quality gate is still green.
-> Here are the PRs on GitHub — each one is a clean, tested fix for a SonarQube issue. That's Night Shift."
-
----
-
-## Recording tips
-
-- **Screen record** with QuickTime (Cmd+Shift+5) or OBS
-- **Resolution:** 1920×1080
-- **Font size:** bump terminal font to 16–18pt so it's readable
-- **Speed up** the waiting parts (Tirion thinking, tests running) in post — keep the key moments at real speed
-- **Voice:** record a voiceover separately for cleaner audio, or narrate live
-- **Cuts:** hard cut between scenes is fine — no transitions needed
-- **Timer:** keep a stopwatch visible while recording, trim to under 3:00 in post
-
-## Scenes → judging criteria
-
-| Scene | Points it covers |
-|-------|-----------------|
-| 2: Built with Tirion + SonarQube | 25 pts: Use of Tirion and SonarQube |
-| 3: Agents running | 25 pts: Use of Omega (clear roles, long run, readable log) |
-| 2+3: Vortex in both | 20 pts: How well the two tools work together |
-| 3+5: Real fixes + PRs | 20 pts: Would a real team leave this running? |
-| 4: Pull-the-plug | Required for finalists |
-| 5: Morning report | Bonus: Best Morning Report (AirPods) |
-| All: clarity + pacing | 10 pts: Demo video |
+| Scene | Judged on |
+|---|---|
+| 2 | Use of Tirion and SonarQube |
+| 3 | Use of Omega, and how well the two tools work together |
+| 4 | The pull-the-plug test |
+| 5 | The six-hour run, trust, and the morning report bonus |

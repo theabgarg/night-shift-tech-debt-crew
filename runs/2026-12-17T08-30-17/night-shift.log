@@ -1,0 +1,58 @@
+2026-12-17 14:00:24 +05:30  crew       Night shift started on theabgarg/commander.js.
+2026-12-17 14:00:24 +05:30  crew       tirion 0.5.0.983+a793bae22837. Vortex not connected, so SonarQube checks run on the PR only.
+2026-12-17 14:00:25 +05:30  crew       Skipped: githubactions:S6505 in .github/workflows/tests.yml. The crew doesn't edit CI configuration.
+2026-12-17 14:00:26 +05:30  scout      Picked MAJOR javascript:S8786 in lib/help.js:705 (22 in the queue)
+2026-12-17 14:00:26 +05:30  scout      Reading the issue
+2026-12-17 14:00:43 +05:30  scout      Work order: fix. The issue is real: on a long run of trailing whitespace, `/[\s]*[^\s]+/g` retries from every position and takes quadratic time, and a small local change inside boxWrap can produce identical chunks in linear time.
+2026-12-17 14:00:43 +05:30  fixer      Handing the work order to Tirion
+2026-12-17 14:01:01 +05:30  fixer      Attempt 1: Tirion changed lib/help.js
+2026-12-17 14:01:01 +05:30  checker    Running the test suite
+2026-12-17 14:01:07 +05:30  checker    Tests passed
+2026-12-17 14:01:07 +05:30  publisher  Writing the pull request text
+2026-12-17 14:01:12 +05:30  publisher  Pushing the branch and opening a draft PR
+2026-12-17 14:01:26 +05:30  publisher  Draft PR #1 opened: https://github.com/theabgarg/commander.js/pull/1
+2026-12-17 14:01:26 +05:30  checker    Waiting for SonarQube to analyze the PR
+2026-12-17 14:02:48 +05:30  checker    SonarQube quality gate: PASSED
+2026-12-17 14:02:48 +05:30  checker    Verdict: ready
+2026-12-17 14:02:48 +05:30  publisher  Marking the PR ready for review
+2026-12-17 14:02:50 +05:30  crew       Request failed due to following response errors: - Resource not accessible by personal access token. Trying this step again in 30s.
+2026-12-17 14:03:20 +05:30  publisher  Marking the PR ready for review
+2026-12-17 14:03:21 +05:30  crew       Request failed due to following response errors: - Resource not accessible by personal access token. Trying this step again in 120s.
+2026-12-17 14:05:21 +05:30  publisher  Marking the PR ready for review
+2026-12-17 14:05:22 +05:30  crew       Ready for review: javascript:S8786 in lib/help.js (PR #1)
+2026-12-17 14:05:24 +05:30  scout      Picked MAJOR javascript:S9383 in lib/command.js:1084 (20 in the queue)
+2026-12-17 14:05:24 +05:30  scout      Reading the issue
+2026-12-17 14:05:31 +05:30  scout      Work order: fix. parse() is the documented synchronous entry point and deliberately ignores the result of _parseCommand (parseAsync is for async handlers), so marking the call with `void` resolves the issue with no runtime or API change.
+2026-12-17 14:05:31 +05:30  fixer      Handing the work order to Tirion
+2026-12-17 14:05:47 +05:30  fixer      Attempt 1: Tirion changed lib/command.js
+2026-12-17 14:05:47 +05:30  checker    Running the test suite
+2026-12-17 14:05:53 +05:30  checker    Tests passed
+2026-12-17 14:05:53 +05:30  publisher  Writing the pull request text
+2026-12-17 14:05:57 +05:30  publisher  Pushing the branch and opening a draft PR
+2026-12-17 14:06:17 +05:30  publisher  Draft PR #2 opened: https://github.com/theabgarg/commander.js/pull/2
+2026-12-17 14:06:17 +05:30  checker    Waiting for SonarQube to analyze the PR
+2026-12-17 14:06:59 +05:30  checker    SonarQube quality gate: PASSED
+2026-12-17 14:06:59 +05:30  checker    Verdict: ready
+2026-12-17 14:06:59 +05:30  publisher  Marking the PR ready for review
+2026-12-17 14:07:00 +05:30  crew       Ready for review: javascript:S9383 in lib/command.js (PR #2)
+2026-12-17 14:07:01 +05:30  scout      Picked MAJOR javascript:S6959 in lib/option.js:317 (19 in the queue)
+2026-12-17 14:07:01 +05:30  scout      Reading the issue
+2026-12-17 14:07:10 +05:30  scout      Work order: skip. False positive: `str.split('-')` with a non-empty separator always returns at least one element, so this `reduce()` can never hit the empty-array TypeError, and it deliberately uses the first word as the uncapitalized seed.
+2026-12-17 14:07:10 +05:30  crew       Skipped: javascript:S6959 in lib/option.js. False positive: `str.split('-')` with a non-empty separator always returns at least one element, so this `reduce()` can never hit the empty-array TypeError, and it deliberately uses the first word as the uncapitalized seed.
+2026-12-17 14:07:11 +05:30  scout      Picked MAJOR javascript:S9383 in examples/hook.js:65 (18 in the queue)
+2026-12-17 14:07:11 +05:30  scout      Reading the issue
+2026-12-17 14:07:18 +05:30  scout      Work order: fix. The promise from parseAsync() is left floating with a no-op .then(), and marking it as ignored with `void` satisfies the rule without changing runtime behavior or any public API.
+2026-12-17 14:07:18 +05:30  fixer      Handing the work order to Tirion
+2026-12-17 14:07:25 +05:30  fixer      Attempt 1: Tirion changed examples/hook.js
+2026-12-17 14:07:25 +05:30  checker    Running the test suite
+2026-12-17 14:07:31 +05:30  checker    Tests passed
+2026-12-17 14:07:31 +05:30  publisher  Writing the pull request text
+2026-12-17 14:07:36 +05:30  publisher  Pushing the branch and opening a draft PR
+2026-12-17 14:07:48 +05:30  publisher  Draft PR #3 opened: https://github.com/theabgarg/commander.js/pull/3
+2026-12-17 14:07:48 +05:30  checker    Waiting for SonarQube to analyze the PR
+2026-12-17 14:09:11 +05:30  checker    SonarQube quality gate: PASSED
+2026-12-17 14:09:11 +05:30  checker    Verdict: ready
+2026-12-17 14:09:11 +05:30  publisher  Marking the PR ready for review
+2026-12-17 14:09:12 +05:30  crew       Ready for review: javascript:S9383 in examples/hook.js (PR #3)
+2026-12-17 14:09:13 +05:30  scout      Picked MINOR javascript:S7773 in examples/hook.js:58 (17 in the queue)
+2026-12-17 14:09:13 +05:30  scout      Reading the issue

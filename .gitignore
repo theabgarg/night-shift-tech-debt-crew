@@ -2,8 +2,9 @@ node_modules/
 .env
 target-repo/
 .omega/
-checkpoint.json
-checkpoints.jsonl
-run-log.jsonl
-morning-report.md
+old-runs/
+# runs/ is kept in git. Only progress files and dry runs are left out.
+runs/.lock
+runs/*/.state/
+runs/*-dry-run/
 *.tmp

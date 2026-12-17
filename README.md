@@ -1,137 +1,136 @@
-# 🌙 Night Shift — Tech Debt Crew
+# Night Shift: Tech Debt Crew
 
-> AI agents that fix tech debt while you sleep.
+A crew of AI agents that fixes SonarQube issues overnight. [Omega](https://github.com/future-agi/omega) runs the crew, [Tirion](https://tirioncode.com) makes every code change, and SonarQube decides whether a fix is good enough to show you. In the morning you get a short report and pull requests to review. The crew never merges.
 
-A team of four AI agents that runs overnight, pulling SonarQube issues from your codebase and fixing them one by one using [Tirion](https://tirioncode.com) (Sonar's AI coding agent) and [Omega](https://github.com/future-agi/omega) (Future AGI's agent framework).
-
-Built for the [WeMakeDevs Night Shift Hackathon](https://www.wemakedevs.org/hackathons/nightshift) (Dec 17–23, 2026).
+Built for the [WeMakeDevs Night Shift hackathon](https://www.wemakedevs.org/hackathons/nightshift), December 17–23, 2026.
 
 ## How it works
 
+Each issue goes through one Omega workflow:
+
 ```
-Scout → Fixer → Checker → Publisher → (repeat)
+Scout → Fixer → tests → Publisher → draft PR → SonarQube gate → ready for review
+          ↑                                          |
+          └────────── Checker's repair note ─────────┘   at most twice, then the PR is closed
 ```
 
-| Agent | Role | Tools |
-|-------|------|-------|
-| **Scout** | Finds the next SonarQube issue to fix | SonarQube API, GitHub API |
-| **Fixer** | Calls Tirion to write the fix (Vortex auto-checks SonarQube) | `tirion --prompt` |
-| **Checker** | Runs the test suite and checks the quality gate | Test runner, SonarQube API |
-| **Publisher** | Creates a branch, commits, pushes and opens a PR | Git, GitHub API |
+| Role | What it does |
+|---|---|
+| **Scout** | Reads the most severe open issue and the code around it, then writes a work order or skips it with a reason |
+| **Fixer** | Tirion, run with `tirion --prompt` in the target repo. It can read, search and edit files, and nothing else |
+| **Checker** | Runs the tests and reads the gate. If either fails, it writes a repair note for the Fixer |
+| **Publisher** | Writes the pull request text, pushes the branch and opens a draft PR |
 
-Each step checkpoints to disk. If the process is killed, it resumes from the last completed step without redoing finished work (the "pull-the-plug" test).
+Scout, Checker and Publisher are Omega agents. Their model is Tirion with every tool turned off, so the whole crew uses the model you set up in Tirion.
 
-## Prerequisites
+Code makes the pass or fail decision, not a model. A PR is marked ready only when the tests passed and SonarQube's gate passed for that exact commit. If SonarQube gives no result within 15 minutes, the PR stays a draft and the report asks you to look at it.
 
-- **Node.js** ≥ 22.18
-- **Tirion** installed and configured with a model provider ([install guide](https://tirioncode.com/docs/))
-- **SonarQube Cloud** account ([sign up free](https://www.sonarsource.com/products/sonarqube/cloud/signup-free/))
-- **GitHub** fine-grained token scoped to the target repo
-- A **target repo** to run the agents against (a fork of an open-source project works)
+### What it won't do
+
+- Merge anything, or push to a branch that doesn't start with `night-shift/`
+- Publish a change to files under `.github/`
+- Touch the target repo if it has uncommitted changes of yours
+- Give Tirion or the test suite your GitHub or SonarQube token
+
+### Limits
+
+- The gate checks the new code in the PR. It doesn't prove that the original issue is gone, so check that in your review.
+- Fixes are separate PRs from the same default branch. Two fixes in one file can conflict when you merge them.
 
 ## Setup
 
-1. Clone this repo:
-   ```bash
-   git clone https://github.com/YOUR_USERNAME/night-shift-tech-debt-crew.git
-   cd night-shift-tech-debt-crew
-   ```
+You need macOS or Linux, Node.js 22.18 or later, git, [Tirion](https://tirioncode.com/docs/) with a model set up, and a [SonarQube Cloud](https://www.sonarsource.com/products/sonarqube/cloud/signup-free/) account.
 
-2. Install dependencies:
+1. Install this project:
    ```bash
+   git clone https://github.com/theabgarg/night-shift-tech-debt-crew.git
+   cd night-shift-tech-debt-crew
    npm install
    ```
-
-3. Copy and fill in the environment variables:
+2. Pick a repo on your GitHub account for the crew to work on, such as a fork. Import it into SonarQube Cloud with automatic analysis on, so pull requests are analyzed.
+3. Clone it and install its dependencies. `npm test` must pass there, and `git push` must work without asking for a password.
+   ```bash
+   git clone git@github.com:OWNER/REPO.git target-repo
+   (cd target-repo && npm install && npm test)
+   ```
+4. Copy the settings file and fill it in:
    ```bash
    cp .env.example .env
-   # Edit .env with your tokens and paths
    ```
 
-4. Clone the target repo:
-   ```bash
-   git clone https://github.com/OWNER/TARGET_REPO.git target-repo
-   ```
+| Variable | Value |
+|---|---|
+| `GITHUB_TOKEN` | Fine-grained token for the target repo only, with "Pull requests: Read and write" and "Contents: Read and write" (to mark a draft PR ready) |
+| `GITHUB_OWNER`, `GITHUB_REPO` | The target repo |
+| `SONARQUBE_TOKEN` | SonarQube Cloud token |
+| `SONARQUBE_PROJECT_KEY` | The target repo's project key |
+| `TARGET_REPO_PATH` | Path of the clone, such as `./target-repo` |
+| `TIRION_BIN` | Optional. Full path of `tirion`, if it isn't in `~/.local/bin`, `/usr/local/bin` or `/opt/homebrew/bin` |
 
-5. Connect Tirion to SonarQube (Vortex):
-   ```bash
-   tirion /config vortex
-   # Choose SonarQube Cloud → sign in → pick org → pick project
-   ```
+Vortex is optional. If `tirion vortex status` says it is ready in the target repo, Tirion can also check its edits with SonarQube as it works. Without it, SonarQube checks each PR.
 
-6. Verify the connection:
-   ```bash
-   tirion vortex status
-   ```
+## Run it
 
-## Running
+| Command | What it does |
+|---|---|
+| `npm start` | Dry run: Scout plans one issue. No edits, pushes or PRs. Uses your model plan for one Scout answer |
+| `npm run start:live -- --max-issues 1` | One real issue, then stops. Start here |
+| `npm run start:live` | The night shift: at least 6 hours |
+| `npm run resume` | Carries on after a stop or a crash |
+| `npm run status` | Shows progress, from another terminal |
+| `npm run morning-report` | Prints the report and saves it in the run's folder |
+| `npm test` | Runs this project's tests, with fakes for SonarQube, GitHub and Tirion |
 
-**Start a fresh overnight run:**
+On a Mac, keep the machine awake for the night. Plug it in, leave the lid open, and run:
+
 ```bash
-npm run start:live
+caffeinate -is npm run start:live
 ```
 
-**Resume after a crash (pull-the-plug test):**
-```bash
-npm run resume
-```
+Before it starts, the crew checks the settings, Tirion, SonarQube, the GitHub token and the target repo's tests, and stops with a clear message if something is wrong.
 
-**Check status while it's running (from another terminal):**
-```bash
-npm run status
-```
+During the night it never asks for input:
 
-**Generate the morning report:**
-```bash
-npm run morning-report
-```
+- **Queue empty:** it logs that, waits 10 minutes and looks again.
+- **Model usage limit reached:** it waits for the reset, then repeats the step.
+- **An API or network error:** it logs the error, waits and retries. An error never counts as "no issues".
 
-## Pull-the-plug test
+## Pull the plug
 
-1. Start the crew: `npm run start:live`
-2. Wait for at least one iteration to complete (watch the checkpoint messages).
-3. Kill the process: `kill -9 <pid>` or `Ctrl+C`.
-4. Restart: `npm run resume`.
-5. The agents resume from the last checkpoint — completed steps are not rerun.
+1. Run `npm run start:live`.
+2. In the middle of a step, kill it: `kill -9 $(node -p "JSON.parse(fs.readFileSync('runs/.lock')).pid")`, or close the terminal.
+3. Run `npm run resume`.
 
-## Project structure
+Omega saves a checkpoint after every step, so finished steps don't run again. The step that was cut off starts over: a half-finished edit is discarded, and a PR that was already opened is reused. The six hours still count from the first start, and the report shows how long the crew was down.
 
-```
-├── package.json
-├── .env.example          # Environment variable template
-├── .gitignore
-├── LICENSE               # MIT
-├── README.md
-├── src/
-│   ├── index.mjs         # Entry point, preflight checks
-│   ├── workflow.mjs      # Overnight loop with checkpointing
-│   ├── agents.mjs        # Agent definitions (Scout, Fixer, Checker, Publisher)
-│   ├── checkpoint.mjs    # Checkpoint saver/loader (recipe 39 pattern)
-│   ├── logger.mjs        # JSONL run log writer
-│   ├── status.mjs        # Quick status check
-│   ├── morning-report.mjs # Morning report generator
-│   └── tools/
-│       ├── sonarqube.mjs # SonarQube Cloud API tools
-│       ├── tirion.mjs    # Tirion headless runner
-│       ├── github.mjs    # GitHub API + git tools
-│       └── testing.mjs   # Test runner tool
-├── checkpoint.json       # (generated) Last checkpoint
-├── checkpoints.jsonl     # (generated) Checkpoint history
-├── run-log.jsonl         # (generated) Timestamped run log
-└── morning-report.md     # (generated) Morning summary
-```
+`test/resume.test.mjs` does this with a real `kill -9` during a fix, just after a PR is opened, and while waiting for SonarQube.
 
-## Submission checklist
+## Logs
 
-- [ ] Public GitHub repo with MIT license ✓
-- [ ] README explaining what agents do and how to run them ✓
-- [ ] SonarQube Cloud project link with quality gate passing
-- [ ] 6-hour run log (`run-log.jsonl`) with timestamps
-- [ ] Demo video (≤3 min): Tirion building, agents running, pull-the-plug test
-- [ ] Feedback form on Tirion and Omega
+Each live run has a folder in `runs/`, kept in git:
 
-## Built with
+- `night-shift.log`: timestamped lines for each step, for people
+- `events.jsonl`: the same entries as JSON
+- `morning-report.md`: the report
 
-- [Tirion](https://tirioncode.com) by Sonar — AI coding agent
-- [Omega](https://github.com/future-agi/omega) by Future AGI — agent orchestration framework
-- [SonarQube Cloud](https://sonarcloud.io) — code quality and security
+The crew's tokens are removed before anything is written. Progress files for `resume` are in `runs/<run-id>/.state/`, which git ignores.
+
+## Code map
+
+| File | Contents |
+|---|---|
+| `src/index.mjs`, `src/preflight.mjs` | Start and startup checks |
+| `src/crew.mjs` | The night loop: queue, waits, retries, six-hour limit |
+| `src/workflow.mjs`, `src/agents.mjs` | The Omega workflow and its agents |
+| `src/tirion.mjs`, `src/run-worker.mjs`, `src/worker.mjs` | Tirion as Fixer and as model, run as a supervised worker |
+| `src/sonar.mjs`, `src/github.mjs`, `src/target-repo.mjs` | SonarQube, GitHub and git |
+| `src/run-store.mjs`, `src/run-log.mjs`, `src/report.mjs` | Progress, logs and reports |
+
+## AI tools used
+
+- **Tirion** built the current version, and makes the crew's fixes.
+- **Claude Code** built the first version, which the current one replaced.
+
+## License
+
+[MIT](LICENSE)

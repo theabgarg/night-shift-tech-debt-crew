@@ -1,100 +1,130 @@
 #!/usr/bin/env node
 
 /**
- * Night Shift — Tech Debt Crew
+ * Starts the Night Shift crew.
  *
- * Entry point. Loads config, then runs the overnight loop.
- *
- * Usage:
- *   npm start                    # fresh run (echo model, for testing)
- *   npm run start:live           # fresh run with a real model
- *   npm run resume               # resume from last checkpoint
- *   node src/index.mjs --resume  # same as above
+ *   npm start                            dry run: no edits, pushes or pull requests
+ *   npm run start:live                   the real thing
+ *   npm run start:live -- --max-issues 1
+ *   npm run resume                       carry on after a stop or a crash
  */
 
-import "dotenv/config";
-import { resolve } from "node:path";
-import { execFileSync } from "node:child_process";
-import { runOvernight } from "./workflow.mjs";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import dotenv from "dotenv";
+import { findGit, findNpm, findTirion } from "./binaries.mjs";
+import { LIMITS, SetupError, parseCommandLine, readEnvironment } from "./config.mjs";
+import { createCrew } from "./crew.mjs";
+import { createGitHub } from "./github.mjs";
+import { RUNS_FOLDER } from "./latest-run.mjs";
+import { preflight } from "./preflight.mjs";
+import { createLog } from "./run-log.mjs";
+import { createRun, findUnfinishedRun, lockRuns, newRunId } from "./run-store.mjs";
+import { createWorkerRunner, waitForOldWorker } from "./run-worker.mjs";
+import { createSonar } from "./sonar.mjs";
+import { createTargetRepo } from "./target-repo.mjs";
+import { createTirion } from "./tirion.mjs";
 
-const args = process.argv.slice(2);
-const resume = args.includes("--resume");
-const dir = resolve(".");
+const DRY_RUN_ISSUES = 1;
+const SIGNALS = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 };
 
-// The model can be passed as an arg or via env var
-// Docs format: "vendor:model", e.g. "anthropic:claude-sonnet-4-6"
-const model = args.find((a) => a.includes(":")) ||
-  process.env.OMEGA_LIVE_MODEL ||
-  "echo";
+/** Before the run has a log, problems go to the terminal only. */
+const terminalLog = { event: (who, _event, message) => console.log(`${who}: ${message}`) };
 
-// Preflight checks
-function preflight() {
-  const required = [
-    "GITHUB_TOKEN",
-    "GITHUB_OWNER",
-    "GITHUB_REPO",
-    "SONARQUBE_TOKEN",
-    "SONARQUBE_PROJECT_KEY",
-    "TARGET_REPO_PATH",
-  ];
+function findRunToResume() {
+  const run = findUnfinishedRun(RUNS_FOLDER);
+  if (!run) throw new SetupError("There is no unfinished run to resume. Start one with: npm run start:live");
+  return run;
+}
 
-  const missing = required.filter((k) => !process.env[k]);
-  if (missing.length > 0) {
-    console.error("Missing environment variables:", missing.join(", "));
-    console.error("Copy .env.example to .env and fill in the values.");
-    process.exit(1);
+function openRun(id, unfinished, { dryRun, maxIssues }) {
+  if (!unfinished) return createRun(RUNS_FOLDER, id, { dryRun, maxIssues: maxIssues ?? (dryRun ? DRY_RUN_ISSUES : null) });
+  if (maxIssues) unfinished.saveState({ ...unfinished.loadState(), maxIssues });
+  return unfinished;
+}
+
+function logStart(log, { resume, dryRun }, tirionInfo, target) {
+  if (resume) {
+    log.event("crew", "run_resumed", `Process restarted on ${target}. Carrying on from the last saved step.`);
+  } else if (dryRun) {
+    log.event("crew", "run_started", `Dry run on ${target}. Nothing will be edited, pushed or opened.`);
+  } else {
+    log.event("crew", "run_started", `Night shift started on ${target}.`);
   }
+  const vortex = tirionInfo.vortex ? "Vortex connected" : "Vortex not connected, so SonarQube checks run on the PR only";
+  log.event("crew", "tools_ready", `${tirionInfo.version}. ${vortex}.`);
+}
 
-  // Check Tirion is installed
-  try {
-    execFileSync("tirion", ["--version"], { encoding: "utf-8", timeout: 5000 });
-  } catch {
-    console.error("Tirion is not installed or not in PATH.");
-    console.error("Install it from https://tirioncode.com/docs/");
-    process.exit(1);
-  }
-
-  // Check Vortex connection
-  try {
-    execFileSync("tirion", ["vortex", "status"], {
-      encoding: "utf-8",
-      timeout: 10000,
-      env: process.env,
+function stopOnSignal(log, unlock) {
+  for (const [signal, code] of Object.entries(SIGNALS)) {
+    process.once(signal, () => {
+      log.event("crew", "run_interrupted", `Stopped by ${signal}. Carry on with: npm run resume`);
+      unlock();
+      process.exit(code);
     });
-    console.log("✓ Tirion Vortex connected");
-  } catch {
-    console.warn("⚠ Tirion Vortex not connected — Tirion will work without SonarQube checks.");
-    console.warn("  Run: tirion /config vortex");
+  }
+}
+
+async function startCrew({ options, config, unfinished, runId, unlock }) {
+  const binaries = { gitBin: findGit(), npmBin: findNpm(), tirionBin: findTirion(config.tirionBin) };
+  const agentFolder = mkdtempSync(join(tmpdir(), "night-shift-"));
+  const repo = createTargetRepo({ path: config.targetPath, gitBin: binaries.gitBin });
+  const clients = (log) => ({
+    sonar: createSonar({ token: config.sonarToken, project: config.sonarProject, log }),
+    github: createGitHub({ token: config.githubToken, owner: config.owner, repo: config.repo, log }),
+  });
+
+  if (unfinished) await waitForOldWorker(unfinished.workerPidFile);
+  const tirionInfo = await preflight({
+    ...options,
+    ...binaries,
+    ...clients(terminalLog),
+    config,
+    repo,
+    limits: LIMITS,
+    runWorker: createWorkerRunner({ pidFile: join(agentFolder, "check.pid") }),
+  });
+
+  const run = openRun(runId, unfinished, options);
+  const log = createLog(run.folder, { secrets: [config.githubToken, config.sonarToken] });
+  stopOnSignal(log, unlock);
+  logStart(log, options, tirionInfo, `${config.owner}/${config.repo}`);
+
+  const runWorker = createWorkerRunner({ pidFile: run.workerPidFile });
+  const tirion = createTirion({
+    bin: binaries.tirionBin,
+    runWorker,
+    agentFolder,
+    limits: LIMITS,
+    vortex: tirionInfo.vortex,
+  });
+  const crew = createCrew({ ...clients(log), ...binaries, run, log, repo, tirion, runWorker, limits: LIMITS });
+  try {
+    await crew.work();
+  } catch (error) {
+    log.event("crew", "run_crashed", `Stopped by an error: ${error.message}`);
+    throw error;
   }
 }
 
 async function main() {
-  console.log("╔══════════════════════════════════════╗");
-  console.log("║   Night Shift — Tech Debt Crew       ║");
-  console.log("║   AI agents fixing code while you    ║");
-  console.log("║   sleep 🌙                           ║");
-  console.log("╚══════════════════════════════════════╝");
-  console.log();
-
-  if (resume) {
-    console.log("Resuming from last checkpoint...\n");
+  dotenv.config({ quiet: true });
+  const options = parseCommandLine(process.argv.slice(2));
+  const config = readEnvironment();
+  const unfinished = options.resume ? findRunToResume() : null;
+  const runId = unfinished?.id ?? newRunId(options);
+  const unlock = lockRuns(RUNS_FOLDER, runId);
+  try {
+    await startCrew({ options, config, unfinished, runId, unlock });
+  } finally {
+    unlock();
   }
-
-  preflight();
-
-  console.log(`\nModel: ${model}`);
-  console.log(`Target repo: ${process.env.TARGET_REPO_PATH}`);
-  console.log(`SonarQube project: ${process.env.SONARQUBE_PROJECT_KEY}`);
-  console.log(`Resume: ${resume}\n`);
-  console.log("Starting overnight run...\n");
-
-  const entries = await runOvernight({ model, dir, resume });
-
-  console.log(`\nRun complete. ${entries.length} log entries written.`);
-  console.log("Run: npm run morning-report  to see the summary.\n");
 }
 
-main().catch((err) => {
-  console.error("Fatal error:", err);
-  process.exit(1);
-});
+try {
+  await main();
+} catch (error) {
+  console.error(error instanceof SetupError ? error.message : error);
+  process.exitCode = 1;
+}
