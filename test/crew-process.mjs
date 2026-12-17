@@ -1,9 +1,8 @@
 /**
  * A crew in a process of its own, for the pull-the-plug tests.
  *
- *   node crew-process.mjs <folder>
- *
- * <folder>/hang names the step that never finishes: fix, publish or gate.
+ * Start it in the test's temporary folder. The file `hang` there names the step that never finishes:
+ * fix, publish or gate.
  */
 
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -16,7 +15,7 @@ import { createWorkerRunner, waitForOldWorker } from "../src/run-worker.mjs";
 import { createTirion } from "../src/tirion.mjs";
 import { LIMITS, createEffects, fakeGitHub, fakePushRepo, makeIssue, npmBin } from "./helpers.mjs";
 
-const folder = process.argv[2];
+const folder = process.cwd();
 const runs = join(folder, "runs");
 const agentFolder = join(folder, "agents");
 mkdirSync(agentFolder, { recursive: true });

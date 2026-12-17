@@ -16,7 +16,8 @@ import { createEffects, git, makeTarget, tempFolder } from "./helpers.mjs";
 const CREW = fileURLToPath(new URL("crew-process.mjs", import.meta.url));
 
 const startCrew = (folder) =>
-  spawn(process.execPath, [CREW, folder], {
+  spawn(process.execPath, [CREW], {
+    cwd: folder,
     stdio: ["ignore", "ignore", "inherit"],
     env: { ...process.env, GITHUB_TOKEN: "secret", NODE_NO_WARNINGS: "1" },
   });

@@ -26,7 +26,7 @@ export class TirionError extends Error {
 export function parseResetWait(text) {
   const match = /resets? in ([\d\sa-z,]+)/i.exec(text);
   if (!match) return undefined;
-  const parts = [...match[1].matchAll(/(\d+)\s*([dhms])/gi)];
+  const parts = [...match[1].matchAll(/(\d{1,6})\s?([dhms])/gi)];
   const total = parts.reduce((sum, [, amount, unit]) => sum + Number(amount) * UNIT_MS[unit.toLowerCase()], 0);
   return total > 0 ? total : undefined;
 }
